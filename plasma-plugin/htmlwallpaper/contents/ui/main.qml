@@ -23,8 +23,24 @@ import QtWebEngine 1.7
 import org.kde.plasma.plasmoid
 
 WallpaperItem {
+    // LCARS Console change: if the page can't load (for example the helper isn't
+    // running yet right after login), try again every 5 seconds instead of staying black.
+    Timer {
+        id: retryTimer
+        interval: 5000
+        repeat: false
+        onTriggered: view.reload()
+    }
+
     WebEngineView{
+        id: view
         anchors.fill: parent
+        onLoadingChanged: function (loadingInfo) {
+            // 3 = LoadFailedStatus
+            if (loadingInfo.status === 3) {
+                retryTimer.restart()
+            }
+        }
         url: wallpaper.configuration.DisplayPage
         zoomFactor: wallpaper.configuration.ZoomFactor
         backgroundColor: "black"
