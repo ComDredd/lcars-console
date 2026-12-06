@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LCARS Console</title>
+<!-- LCARS Console · MIT License · (c) 2026 Com.Dredd · fan project, not affiliated with CBS Studios / Paramount -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Antonio;font-weight:400;src:url(fonts/antonio-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Antonio;font-weight:600;src:url(fonts/antonio-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Antonio;font-weight:700;src:url(fonts/antonio-latin-700-normal.woff2) format("woff2")}
+
+:root{
+  --u:1vh;                       /* everything scales with screen height */
+  --bg:#000;
+  /* palette taken from the USS Voyager / Starfleet Command wallpapers */
+  --orange:#e84429; --peach:#e3e6ef; --tan:#f58f6e; --rust:#e84429;
+  --lav:#a7aec1;   --purple:#6e748c; --blue:#3aa8d8; --sky:#5cc4f0;
+  --red:#e84429;   --pink:#f58f6e;  --slab:#303749;
+  --text:#f58f6e; --dim:#232733;
+  --a1:#7e859e; --a2:#a7aec1; --a3:#6e748c; --a4:#c2c7d6; --a5:#3aa8d8; --a6:#e84429;
+  --core:#4fb8ec;
+  --sb:calc(13*var(--u));        /* sidebar width */
+  --bar:calc(4.4*var(--u));      /* top/bottom bar height */
+  --gap:calc(.55*var(--u));
+}
+body.red{
+  --a1:#ff3b30; --a2:#cc2222; --a3:#ff6655; --a4:#ff8877; --a5:#ff5544; --a6:#dd3322;
+  --text:#ff4433; --core:#ff5040; --blue:#ff7766; --sky:#ff4433; --purple:#cc4444; --lav:#dd5555; --peach:#ff9988; --tan:#ff7755; --orange:#ff5533;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);overflow:hidden}
+body{font-family:Antonio,"Arial Narrow",sans-serif;color:var(--text);text-transform:uppercase;
+  font-size:calc(1.9*var(--u));letter-spacing:.04em;cursor:default;user-select:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- frame ---------- */
+.frame{position:absolute;inset:calc(1.6*var(--u));display:grid;
+  grid-template-columns:var(--sb) 1fr;
+  grid-template-rows:var(--bar) minmax(0,1fr) var(--bar);
+  column-gap:0;row-gap:var(--gap)}
+.elbow{position:relative;background:var(--a1)}
+.elbow.top{grid-row:1;grid-column:1;border-top-left-radius:calc(5*var(--u));}
+.elbow.bot{grid-row:3;grid-column:1;border-bottom-left-radius:calc(5*var(--u));background:var(--a1)}
+.elbow::after{content:"";position:absolute;right:0;width:calc(3*var(--u));height:calc(3*var(--u));background:var(--bg)}
+.elbow.top::after{bottom:0;border-top-left-radius:calc(2.4*var(--u))}
+.elbow.bot::after{top:0;border-bottom-left-radius:calc(2.4*var(--u))}
+.elbow.top::before,.elbow.bot::before{content:"";position:absolute;right:calc(-1*var(--gap));width:var(--gap);height:100%;background:var(--bg)}
+
+.hbar{display:flex;gap:var(--gap);align-items:stretch;grid-column:2}
+.hbar .seg{background:var(--c,var(--a2));flex:0 0 auto}
+.hbar .fill{flex:1 1 auto;background:var(--c,var(--a1))}
+.hbar .title{flex:0 0 auto;display:flex;align-items:center;padding:0 calc(1.2*var(--u));
+  font-size:calc(3.6*var(--u));font-weight:600;color:var(--text);line-height:1;letter-spacing:.06em;background:var(--bg)}
+.hbar .cap{flex:0 0 calc(3*var(--u));background:var(--c,var(--a4));border-radius:0 calc(2.2*var(--u)) calc(2.2*var(--u)) 0}
+.top.hbar{grid-row:1}
+.bot.hbar{grid-row:3}
+.top.hbar .seg,.top.hbar .fill{height:55%}
+.bot.hbar .seg,.bot.hbar .fill{height:55%;align-self:flex-end}
+.top.hbar .cap{height:55%}
+.bot.hbar .cap{height:55%;align-self:flex-end}
+.hbar .label{display:flex;align-items:flex-end;justify-content:flex-end;padding:0 calc(.6*var(--u)) calc(.3*var(--u));
+  color:#000;font-size:calc(1.5*var(--u));font-weight:600}
+
+.side{grid-row:2;grid-column:1;display:flex;flex-direction:column;gap:var(--gap);min-height:0;overflow:hidden}
+.side .btn{flex:1 1 0;background:var(--c,var(--a2));color:#000;display:flex;align-items:flex-end;justify-content:flex-end;
+  padding:calc(.4*var(--u)) calc(.8*var(--u));font-size:calc(1.6*var(--u));font-weight:600;transition:background .6s}
+.side .btn.big{flex:2.2 1 0}
+.side .btn:nth-child(5){flex:.6 1 0}
+.side .btn.blink{animation:blink 2.6s steps(1) infinite}
+@keyframes blink{50%{filter:brightness(1.2)}}
+
+/* ---------- content panels ---------- */
+.content{grid-row:2;grid-column:2;display:flex;min-height:0;overflow:hidden;gap:calc(2.2*var(--u));padding:calc(1.2*var(--u)) 0 calc(1.2*var(--u)) calc(2.2*var(--u));min-width:0}
+.panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.ph{display:flex;align-items:center;gap:var(--gap);height:calc(3*var(--u));margin-bottom:calc(1.2*var(--u))}
+.ph .pill{height:100%;background:var(--c,var(--a3));border-radius:calc(1.5*var(--u)) 0 0 calc(1.5*var(--u));flex:0 0 calc(4*var(--u))}
+.ph .t{font-size:calc(2.6*var(--u));font-weight:600;line-height:1;white-space:nowrap;color:var(--hc,var(--text))}
+.ph .ln{flex:1;height:45%;background:var(--c,var(--a3))}
+.ph .end{height:100%;flex:0 0 calc(2*var(--u));background:var(--c,var(--a3));border-radius:0 calc(1.5*var(--u)) calc(1.5*var(--u)) 0}
+
+/* warp core */
+#core{flex:0 0 calc(27*var(--u))}
+.corewrap{flex:1;display:flex;gap:calc(1.6*var(--u));min-height:0}
+.column{flex:0 0 calc(7.5*var(--u));display:flex;flex-direction:column;gap:calc(.35*var(--u));padding:calc(.6*var(--u));
+  border:calc(.35*var(--u)) solid var(--a3);border-radius:calc(3.75*var(--u));position:relative}
+.column i{flex:1;border-radius:calc(.8*var(--u));background:var(--core);opacity:.16;
+  animation:pulse var(--period,2s) linear infinite;animation-delay:var(--d)}
+.column i.mid{background:#fff;opacity:.5;flex:1.8;animation-name:midpulse}
+@keyframes pulse{0%{opacity:.14}8%{opacity:1;box-shadow:0 0 calc(1.4*var(--u)) var(--core)}30%{opacity:.14;box-shadow:none}100%{opacity:.14}}
+@keyframes midpulse{0%,100%{opacity:.55;box-shadow:0 0 calc(1*var(--u)) var(--core)}45%{opacity:1;box-shadow:0 0 calc(3*var(--u)) var(--core)}}
+.readouts{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.ro .k{font-size:calc(1.5*var(--u));color:var(--a2)}
+.ro .v{font-size:calc(4.2*var(--u));font-weight:600;line-height:1.05;color:var(--peach)}
+.ro .v small{font-size:.5em;color:var(--a2);margin-left:.15em}
+
+/* bars */
+#power{flex:0 0 calc(60*var(--u))}
+#cargo{flex:0 0 calc(62*var(--u))}
+.bars{display:flex;flex-direction:column;gap:calc(1.05*var(--u))}
+.row{display:grid;grid-template-columns:calc(15*var(--u)) 1fr calc(12*var(--u));align-items:center;gap:calc(1*var(--u));height:calc(3.1*var(--u))}
+.row .lb{height:100%;background:var(--c,var(--a2));color:#000;font-weight:600;font-size:calc(1.6*var(--u));
+  display:flex;align-items:center;justify-content:flex-end;padding:0 calc(.9*var(--u));border-radius:calc(1.55*var(--u)) 0 0 calc(1.55*var(--u))}
+.track{height:62%;display:flex;gap:calc(.25*var(--u))}
+.track b{flex:1;background:var(--dim);border-radius:calc(.2*var(--u));transition:background .5s}
+.track b.on{background:var(--bc,var(--blue))}
+.track b.warn{background:var(--tan)}
+.track b.hot{background:var(--red)}
+.row .val{font-size:calc(2.4*var(--u));font-weight:600;color:var(--peach);text-align:right;white-space:nowrap}
+.row .val small{font-size:.6em;color:var(--a2)}
+.chart{flex:1;min-height:0;margin-top:calc(1.6*var(--u));position:relative;border-left:calc(.35*var(--u)) solid var(--a3);border-bottom:calc(.35*var(--u)) solid var(--a3);border-bottom-left-radius:calc(1.2*var(--u))}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.chart .key{position:absolute;top:calc(.3*var(--u));right:0;font-size:calc(1.5*var(--u));display:flex;gap:calc(1.5*var(--u))}
+.chart .key span::before{content:"";display:inline-block;width:calc(1.6*var(--u));height:calc(.8*var(--u));margin-right:calc(.5*var(--u));background:var(--k);border-radius:calc(.4*var(--u))}
+
+/* viewscreen */
+#view{flex:1 1 auto;min-width:calc(60*var(--u))}
+.screen{flex:1;position:relative;border-radius:calc(2.4*var(--u));overflow:hidden;
+  border:calc(.4*var(--u)) solid var(--a3);background:#000}
+.screen canvas,.screen img{position:absolute;inset:0;width:100%;height:100%}
+.screen img{object-fit:contain;opacity:0;transition:opacity 2.5s ease}
+.screen img.show{opacity:1}
+.scan{position:absolute;left:0;right:0;height:18%;top:-20%;
+  background:linear-gradient(transparent,rgba(127,212,255,.07),transparent);animation:scan 9s linear infinite;pointer-events:none}
+@keyframes scan{to{top:105%}}
+.vcap{display:flex;justify-content:space-between;margin-top:calc(.9*var(--u));font-size:calc(1.8*var(--u));color:var(--a2)}
+.vcap b{color:var(--peach);font-weight:600}
+
+/* chrono */
+#chrono{flex:0 0 calc(50*var(--u))}
+.sd .k{font-size:calc(1.7*var(--u));color:var(--a2)}
+.sd .v{font-size:calc(7.4*var(--u));font-weight:700;line-height:1;color:var(--tan)}
+.clock{font-size:calc(5.4*var(--u));font-weight:600;line-height:1;color:var(--blue);margin-top:calc(.5*var(--u))}
+.chronotop{display:block}
+.date{font-size:calc(2.1*var(--u));color:var(--a2);margin-top:calc(.4*var(--u))}
+.kv{display:flex;justify-content:space-between;align-items:baseline;border-bottom:calc(.2*var(--u)) solid var(--dim);padding:calc(.45*var(--u)) 0;font-size:calc(1.9*var(--u))}
+.kv .k{color:var(--a2)}
+.kv .v{color:var(--peach);font-weight:600}
+.kv .v small{font-size:.7em;color:var(--a2);font-weight:400}
+.lower{margin-top:calc(1.6*var(--u))}
+.kvs{margin-bottom:calc(1.6*var(--u))}
+.wxh{display:flex;align-items:center;gap:calc(.8*var(--u));font-size:calc(1.7*var(--u));color:var(--a2);margin-bottom:calc(.4*var(--u))}
+.wxh .pill{width:calc(3*var(--u));height:calc(1.6*var(--u));background:var(--a5);border-radius:calc(.8*var(--u)) 0 0 calc(.8*var(--u))}
+.wxnow{display:flex;align-items:center;gap:calc(1.2*var(--u));margin-bottom:calc(.3*var(--u))}
+.wxt{font-size:calc(6*var(--u));font-weight:700;line-height:1;color:var(--blue)}
+.wxc{display:flex;flex-direction:column;font-size:calc(1.7*var(--u));color:var(--a2);line-height:1.25}
+.wxc b{font-size:calc(2.3*var(--u));font-weight:600;color:var(--peach)}
+.fc{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(.6*var(--u));margin-top:calc(1.2*var(--u))}
+.fc .d{background:var(--slab);border-radius:calc(1.2*var(--u));padding:calc(.5*var(--u)) calc(1*var(--u));display:flex;flex-direction:column;gap:calc(.1*var(--u))}
+.fc .d:first-child{border-left:calc(.6*var(--u)) solid var(--a5)}
+.fc .n{font-size:calc(1.6*var(--u));color:var(--a2)}
+.fc .c{font-size:calc(1.5*var(--u));color:var(--peach);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc .t{font-size:calc(2.2*var(--u));font-weight:600;color:var(--peach)}
+.fc .t small{color:var(--a2);font-weight:400}
+.fc .p{font-size:calc(1.4*var(--u));color:var(--blue)}
+.grid{flex:1;min-height:0;margin-top:calc(1.2*var(--u));display:grid;grid-template-columns:repeat(6,1fr);gap:calc(.3*var(--u)) calc(1*var(--u));
+  font-size:calc(1.55*var(--u));align-content:start;overflow:hidden}
+.grid span{color:var(--purple)}
+.grid span.h{color:var(--peach)}
+.grid span.a{color:var(--sky)}
+
+/* status */
+.status{display:flex;align-items:flex-end;padding:0 calc(1.2*var(--u));font-size:calc(2.2*var(--u));font-weight:600;background:var(--bg);white-space:nowrap}
+body.red .status{animation:blink 1s steps(1) infinite;color:#ff3b30}
+.alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:none;
+  font-size:calc(8*var(--u));font-weight:700;color:#ff3b30;letter-spacing:.2em;padding:calc(1*var(--u)) calc(5*var(--u));
+  border-top:calc(.7*var(--u)) solid #ff3b30;border-bottom:calc(.7*var(--u)) solid #ff3b30;background:rgba(0,0,0,.82);
+  animation:alertpulse 1.2s ease-in-out infinite}
+body.hwred .alert{display:block}
+@keyframes alertpulse{50%{opacity:.35}}
+.sim{position:absolute;right:calc(2*var(--u));bottom:calc(.4*var(--u));font-size:calc(1.3*var(--u));color:var(--tan);display:none}
+body.simulated .sim{display:block}
+body.demo .sim{display:none}
+
+
+/* shuttlebay */
+.shuttle{border-left:calc(.6*var(--u)) solid var(--a3);padding-left:calc(1*var(--u))}
+.shuttle .k{font-size:calc(1.5*var(--u));color:var(--a2)}
+.shuttle .go{font-size:calc(4.6*var(--u));font-weight:700;line-height:1.05;color:var(--a2)}
+.shuttle.ok{border-color:var(--blue)} .shuttle.ok .go{color:var(--blue)}
+.shuttle.caution{border-color:var(--tan)} .shuttle.caution .go{color:var(--tan)}
+.shuttle.no{border-color:var(--red)} .shuttle.no .go{color:var(--red)}
+.shuttle .why{font-size:calc(1.5*var(--u));color:var(--peach);line-height:1.2}
+/* away mission overlay */
+.away{position:absolute;left:calc(1.4*var(--u));top:calc(1.4*var(--u));display:none;align-items:center;gap:calc(1*var(--u));
+  background:rgba(0,0,0,.82);border-radius:calc(1.6*var(--u));padding:calc(.4*var(--u)) calc(1.4*var(--u)) calc(.4*var(--u)) calc(.4*var(--u));
+  font-size:calc(2.2*var(--u));max-width:calc(100% - 2.8*var(--u))}
+.away.on{display:flex}
+.away .tag{background:var(--a6);color:#000;font-weight:600;font-size:calc(1.6*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u));border-radius:calc(1.2*var(--u)) 0 0 calc(1.2*var(--u));white-space:nowrap}
+.away b{color:var(--peach);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.away span.num{color:var(--blue);font-weight:600;white-space:nowrap}
+#lastMission{color:var(--a2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 calc(1.5*var(--u))}
+#lastMission b{color:var(--peach)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(.6*var(--u));margin-top:calc(1.4*var(--u))}
+/* night watch */
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 90s ease;z-index:50}
+body.night #dim{opacity:var(--dim-level,.7)}
+body.night.red #dim{opacity:0;transition:opacity 2s ease}
+.alert{z-index:60}
+/* starbase */
+.starbase{margin-top:calc(2*var(--u))}
+.mboxes{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(.6*var(--u))}
+.mb{background:var(--slab);border-radius:calc(1.2*var(--u));padding:calc(.5*var(--u)) calc(1*var(--u));display:flex;flex-direction:column;min-width:0}
+.mb .n{font-size:calc(1.5*var(--u));color:var(--a2)}
+.mb .t{font-size:calc(2.2*var(--u));font-weight:600;color:var(--peach);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb .t.warn{color:var(--tan)}
+.mb .s{font-size:calc(1.3*var(--u));color:var(--purple);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* yellow alert */
+body.yellow{--a6:#ffb000;--text:#ffbe3d;--tan:#ffb000}
+body.yellow .status{color:#ffb000;animation:blink 2s steps(1) infinite}
+
+/* 16:9 and narrower screens (the 27"): all panels, two rows */
+@media (max-aspect-ratio: 25/9){
+  .content{display:grid;grid-template-columns:calc(24*var(--u)) minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);min-height:0;
+    column-gap:calc(2.4*var(--u));row-gap:calc(1.8*var(--u))}
+  #core{grid-column:1;grid-row:1 / span 2}
+  #power{grid-column:2;grid-row:1}
+  #cargo{grid-column:2;grid-row:2}
+  #view{grid-column:3;grid-row:1;min-width:0}
+  #chrono{grid-column:3;grid-row:2}
+  .ph{margin-bottom:calc(.9*var(--u))}
+  .bars{gap:calc(.6*var(--u))}
+  .row{height:calc(2.8*var(--u));grid-template-columns:calc(14*var(--u)) 1fr calc(11*var(--u))}
+  .row .val{font-size:calc(2.1*var(--u))}
+  .chronotop{display:flex;align-items:flex-end;justify-content:space-between;gap:calc(2*var(--u))}
+  .sd .v{font-size:calc(6.2*var(--u))}
+  .clock{font-size:calc(4.6*var(--u));margin-top:0}
+  .grid{margin-top:calc(.8*var(--u));grid-template-columns:repeat(8,1fr)}
+  .starbase{margin-top:calc(1.2*var(--u))}
+  .grid4{margin-top:calc(.9*var(--u))}
+  #power .chart{margin-top:calc(.9*var(--u))}
+  #power .chart .key{display:none}
+  .starbase .ph{margin-bottom:calc(.6*var(--u))}
+  .shuttle .go{font-size:calc(4*var(--u))}
+  .lower{display:grid;grid-template-columns:1fr 1fr;gap:calc(2.4*var(--u));margin-top:calc(1*var(--u))}
+  .kvs{margin-bottom:0}
+  .wxt{font-size:calc(5*var(--u))}
+  .fc{margin-top:calc(.9*var(--u))}
+  .kv{padding:calc(.3*var(--u)) 0}
+  .side .btn{font-size:calc(1.4*var(--u))}
+  .hbar .title{font-size:calc(3.2*var(--u))}
+}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="elbow top"></div>
+  <div class="top hbar">
+    <div class="title">LCARS 47 · Ship's Computer</div>
+    <div class="seg" style="width:calc(18*var(--u));--c:var(--a6)"></div>
+    <div class="fill" style="--c:var(--slab)"></div>
+    <div class="seg" style="width:calc(9*var(--u));--c:var(--a2)"></div>
+    <div class="seg" style="width:calc(24*var(--u));--c:var(--a5)"></div>
+    <div class="cap" style="--c:var(--a3)"></div>
+  </div>
+
+  <div class="side" id="side"></div>
+
+  <div class="content">
+    <section class="panel" id="core">
+      <div class="ph"><div class="pill"></div><div class="t">Warp Core</div><div class="ln"></div><div class="end"></div></div>
+      <div class="corewrap">
+        <div class="column" id="column"></div>
+        <div class="readouts">
+          <div class="ro"><div class="k">Core output</div><div class="v num" id="cpuLoad">--<small>%</small></div></div>
+          <div class="ro"><div class="k">Core temp</div><div class="v num" id="cpuTemp">--<small>°C</small></div></div>
+          <div class="ro"><div class="k">Cycle rate</div><div class="v num" id="cpuMhz">--<small>MHz</small></div></div>
+          <div class="ro"><div class="k">Memory banks</div><div class="v num" id="memPct">--<small>%</small></div></div>
+          <div class="shuttle" id="shuttle"><div class="k">Shuttlebay</div>
+            <div class="go" id="rideGo">--</div><div class="why" id="rideWhy">Awaiting sensors</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="power">
+      <div class="ph" style="--c:var(--a2)"><div class="pill"></div><div class="t">Power Distribution</div><div class="ln"></div><div class="end"></div></div>
+      <div class="bars" id="powerBars"></div>
+      <div class="grid4" id="grid4">
+        <div class="mb"><span class="n">Power draw</span><span class="t num" id="pW">--</span><span class="s" id="pWs">Estimated</span></div>
+        <div class="mb"><span class="n">Per hour</span><span class="t num" id="pH">--</span><span class="s" id="pRate"></span></div>
+        <div class="mb"><span class="n">Today</span><span class="t num" id="pD">--</span><span class="s">Since midnight</span></div>
+        <div class="mb"><span class="n">This month</span><span class="t num" id="pM">--</span><span class="s" id="pMs"></span></div>
+      </div>
+      <div class="chart"><canvas id="chart"></canvas>
+        <div class="key"><span style="--k:var(--blue)">Core</span><span style="--k:var(--orange)">Phaser array</span></div></div>
+    </section>
+
+    <section class="panel" id="view">
+      <div class="ph" style="--c:var(--a3)"><div class="pill"></div><div class="t">Main Viewscreen</div><div class="ln"></div><div class="end"></div></div>
+      <div class="screen" id="screen"><canvas id="stars"></canvas><div class="scan"></div>
+        <div class="away" id="away"><span class="tag">Away mission</span><b id="awayName"></b><span class="num" id="awayTime"></span></div></div>
+      <div class="vcap"><span>Visual: <b id="vname">Long range scan</b></span><span id="lastMission"></span><span id="vcount" class="num"></span></div>
+    </section>
+
+    <section class="panel" id="cargo">
+      <div class="ph" style="--c:var(--a5)"><div class="pill"></div><div class="t">Cargo Bays</div><div class="ln"></div><div class="end"></div></div>
+      <div class="bars" id="drives"></div>
+      <div class="starbase">
+        <div class="ph" style="--c:var(--a1)"><div class="pill"></div><div class="t">Starbase Maintenance</div><div class="ln"></div><div class="end"></div></div>
+        <div class="mboxes">
+          <div class="mb"><span class="n">System image</span><span class="t" id="mOS">--</span><span class="s num" id="mVer"></span></div>
+          <div class="mb"><span class="n">App updates</span><span class="t" id="mApps">--</span><span class="s">Flatpak</span></div>
+          <div class="mb"><span class="n">Cargo alerts</span><span class="t" id="mDrives">--</span><span class="s" id="mDrivesS">Drives over 90%</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="chrono">
+      <div class="ph" style="--c:var(--a1)"><div class="pill"></div><div class="t">Chronometer</div><div class="ln"></div><div class="end"></div></div>
+      <div class="chronotop">
+        <div class="sd"><div class="k">Stardate</div><div class="v num" id="stardate">-----.-</div></div>
+        <div class="clock num" id="clock">--:--:--</div>
+      </div>
+      <div class="date" id="date"></div>
+      <div class="lower">
+        <div class="kvs">
+          <div class="kv"><span class="k">Time since last dock</span><span class="v num" id="uptime">--</span></div>
+          <div class="kv"><span class="k">Subspace receive</span><span class="v num" id="rx">--</span></div>
+          <div class="kv"><span class="k">Subspace transmit</span><span class="v num" id="tx">--</span></div>
+          <div class="kv"><span class="k">Condition</span><span class="v" id="cond">Green</span></div>
+        </div>
+        <div class="wx" id="wx">
+          <div class="wxh"><span class="pill"></span><span id="wxPlace">Atmospheric sensors</span></div>
+          <div class="wxnow"><span class="wxt num" id="wxTemp">--°</span>
+            <span class="wxc"><b id="wxCond">Scanning</b><span id="wxFeel" class="num"></span></span></div>
+          <div class="kv"><span class="k">Wind</span><span class="v num" id="wxWind">--</span></div>
+          <div class="kv"><span class="k">Humidity</span><span class="v num" id="wxHum">--</span></div>
+        </div>
+      </div>
+      <div class="fc" id="fc"></div>
+      <div class="grid num" id="grid"></div>
+    </section>
+  </div>
+
+  <div class="elbow bot"></div>
+  <div class="bot hbar">
+    <div class="seg" style="width:calc(30*var(--u));--c:var(--a2)"></div>
+    <div class="status" id="status">All systems nominal</div>
+    <div class="fill" style="--c:var(--slab)"></div>
+    <div class="seg" style="width:calc(12*var(--u));--c:var(--a6)"></div>
+    <div class="seg" style="width:calc(40*var(--u));--c:var(--a1)"></div>
+    <div class="cap" style="--c:var(--a4)"></div>
+  </div>
+</div>
+<div id="dim"></div>
+<div class="alert">Red Alert</div>
+<div class="sim">Sensor feed offline · simulation</div>
+
+<script>
+// ---------- settings ----------
+// Settings come from config.json (served by the helper); these are fallbacks.
+let ALERT = { cpuTemp: 85, gpuTemp: 88, gpuHotspot: 100 };    // °C that trigger red alert
+let RIDE = { enabled: true, noGoBelow: 32, cautionBelow: 40, maxWind: 25, maxGust: 35, maxPrecip: 40 };
+let NIGHT = { enabled: true, start: 23, end: 7, dim: 0.7 };      // dim from 11 PM to 7 AM (0.7 = 30% brightness)
+let METRIC = false, CURRENCY = '$';
+const DRIVE_ALERT = 0.90;                                       // cargo alert when a drive is this full
+let SHIP_SECONDS = 40;                                         // viewscreen image change
+const SEGMENTS = 22;                                             // bars per meter
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const GB = 1024 ** 3;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------- sidebar ----------
+(function () {
+  const colors = ['var(--slab)', 'var(--a3)', '#4a5064', 'var(--a1)', 'var(--a6)', 'var(--slab)', 'var(--a2)'];
+  const dark = [true, false, true, false, false, true, false];
+  const side = $('side');
+  colors.forEach((c, i) => {
+    const b = document.createElement('div');
+    if (dark[i]) b.style.color = 'var(--a2)';
+    b.className = 'btn' + (i === 3 ? ' big' : '') + (i === 4 ? ' blink' : '');
+    b.style.setProperty('--c', c);
+    b.textContent = (i === 3 ? '47-' : '0') + String(Math.floor(rnd(10, 99)));
+    side.appendChild(b);
+  });
+})();
+
+// ---------- warp core ----------
+const column = $('column');
+(function () {
+  const mid = Math.floor(SEGMENTS / 2);
+  for (let i = 0; i <= SEGMENTS; i++) {
+    const s = document.createElement('i');
+    if (i === mid) s.className = 'mid';
+    const dist = Math.abs(i - mid) / mid;                 // pulses run from both ends toward the middle
+    s.style.setProperty('--d', `calc(var(--period) * ${(-dist * 0.3).toFixed(3)})`);
+    column.appendChild(s);
+  }
+})();
+
+// ---------- bars ----------
+function makeRow(parent, label, color) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<div class="lb" style="--c:${color}">${label}</div><div class="track"></div><div class="val num">--</div>`;
+  const track = row.children[1];
+  for (let i = 0; i < SEGMENTS; i++) track.appendChild(document.createElement('b'));
+  parent.appendChild(row);
+  return {
+    row,
+    set(frac, text, warnAt = 0.8, hotAt = 0.92) {
+      frac = Math.max(0, Math.min(1, frac || 0));
+      const n = Math.round(frac * SEGMENTS);
+      [...track.children].forEach((b, i) => {
+        b.className = i < n ? (frac >= hotAt ? 'hot' : frac >= warnAt ? 'warn' : 'on') : '';
+      });
+      row.children[2].innerHTML = text;
+    }
+  };
+}
+const pb = $('powerBars');
+const bars = {
+  cpu:  makeRow(pb, 'Warp core', 'var(--a4)'),
+  gpu:  makeRow(pb, 'Phaser array', 'var(--a2)'),
+  gtemp:makeRow(pb, 'Array temp', 'var(--a3)'),
+  hot:  makeRow(pb, 'Hotspot', 'var(--a3)'),
+  vram: makeRow(pb, 'Targeting mem', 'var(--a2)'),
+  watt: makeRow(pb, 'EPS draw', 'var(--a4)'),
+  mem:  makeRow(pb, 'Memory banks', 'var(--a5)'),
+};
+const driveRows = {};
+const dcolors = ['var(--a2)', 'var(--a1)', 'var(--a3)', 'var(--a2)', 'var(--a5)', 'var(--a1)', 'var(--a3)'];
+
+// ---------- history chart ----------
+const hist = { cpu: [], gpu: [] };
+const chart = $('chart'), cx = chart.getContext('2d');
+function css(v) { return getComputedStyle(document.body).getPropertyValue(v).trim(); }
+function drawChart() {
+  const r = chart.getBoundingClientRect();
+  if (!r.width) return;
+  chart.width = r.width; chart.height = r.height;
+  const w = r.width, h = r.height, N = 180;
+  cx.clearRect(0, 0, w, h);
+  cx.strokeStyle = css('--dim'); cx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { cx.beginPath(); cx.moveTo(0, h * i / 4); cx.lineTo(w, h * i / 4); cx.stroke(); }
+  [['cpu', css('--blue')], ['gpu', css('--orange')]].forEach(([k, col]) => {
+    const a = hist[k]; if (a.length < 2) return;
+    cx.strokeStyle = col; cx.lineWidth = Math.max(2, h / 90); cx.beginPath();
+    a.forEach((v, i) => { const x = w - (a.length - 1 - i) * (w / (N - 1)), y = h - 4 - (v / 100) * (h - 12); i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+    cx.stroke();
+  });
+}
+
+// ---------- starfield (viewscreen fallback & background) ----------
+const sc = $('stars'), sx = sc.getContext('2d');
+let stars = [];
+function initStars() {
+  const r = sc.getBoundingClientRect(); sc.width = r.width; sc.height = r.height;
+  stars = Array.from({ length: 260 }, () => ({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(0.05, 1) }));
+}
+function drawStars() {
+  const w = sc.width, h = sc.height; if (!w) return;
+  sx.fillStyle = '#000'; sx.fillRect(0, 0, w, h);
+  for (const s of stars) {
+    s.z -= 0.0025; if (s.z <= 0.03) { s.x = rnd(-1, 1); s.y = rnd(-1, 1); s.z = 1; }
+    const px = w / 2 + (s.x / s.z) * w * 0.35, py = h / 2 + (s.y / s.z) * h * 0.35;
+    if (px < 0 || px > w || py < 0 || py > h) { s.z = 1; continue; }
+    const b = 1 - s.z; sx.fillStyle = `rgba(220,235,255,${0.25 + b * 0.75})`;
+    sx.fillRect(px, py, 1 + b * 2.2, 1 + b * 2.2);
+  }
+}
+let starsOn = true;
+function starLoop() { if (starsOn && !document.hidden) drawStars(); setTimeout(() => requestAnimationFrame(starLoop), 50); }
+
+// ---------- viewscreen ships ----------
+const screen = $('screen');
+let ships = [], shipIdx = 0, imgs = [];
+async function loadShips() {
+  try {
+    const r = await fetch('ships.json', { cache: 'no-store' });
+    ships = await r.json();
+  } catch (e) { ships = []; }
+  if (!ships.length) return;
+  for (let i = ships.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ships[i], ships[j]] = [ships[j], ships[i]]; }
+  imgs = [new Image(), new Image()];
+  imgs.forEach(im => { screen.insertBefore(im, screen.querySelector('.scan')); });
+  showShip();
+  setInterval(showShip, SHIP_SECONDS * 1000);
+}
+function showShip() {
+  const name = ships[shipIdx % ships.length];
+  const im = imgs[shipIdx % 2], other = imgs[(shipIdx + 1) % 2];
+  im.onload = () => { im.classList.add('show'); other.classList.remove('show'); starsOn = false; };
+  im.src = 'ships/' + encodeURIComponent(name);
+  $('vname').textContent = name.replace(/\s*\d+x\d+.*$/, '').replace(/\.[a-z]+$/i, '');
+  $('vcount').textContent = `${(shipIdx % ships.length) + 1} / ${ships.length}`;
+  shipIdx++;
+}
+
+// ---------- data noise ----------
+const grid = $('grid');
+function noise() {
+  if (document.hidden) return;
+  let html = '';
+  for (let i = 0; i < 72; i++) {
+    const n = Math.random() < 0.3 ? String(Math.floor(rnd(10, 99))) + '-' + String(Math.floor(rnd(100, 999))) : String(Math.floor(rnd(1000, 99999)));
+    const c = Math.random() < 0.08 ? 'h' : Math.random() < 0.1 ? 'a' : '';
+    html += `<span class="${c}">${n}</span>`;
+  }
+  grid.innerHTML = html;
+}
+
+// ---------- formatting ----------
+const pad = n => String(n).padStart(2, '0');
+function fmtRate(b) { return b > 1e6 ? (b / 1e6).toFixed(1) + '<small> MB/s</small>' : (b / 1e3).toFixed(0) + '<small> KB/s</small>'; }
+function fmtSize(b) { return b >= 1e12 ? (b / 1e12).toFixed(2) + ' TB' : (b / 1e9).toFixed(0) + ' GB'; }
+const money = v => v == null ? '--' : (CURRENCY === '$' && v < 1 ? (v * 100).toFixed(v < 0.1 ? 1 : 0) + '¢' : CURRENCY + v.toFixed(v < 1 ? 3 : 2));
+function fmtUp(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'd ' : '') + pad(h) + 'h ' + pad(m) + 'm'; }
+function stardate(t) {
+  // Next-generation style: 1000 units per year, counted from 1946
+  const y = t.getFullYear(), start = new Date(y, 0, 1), end = new Date(y + 1, 0, 1);
+  return ((y - 1946) * 1000 + (t - start) / (end - start) * 1000).toFixed(1);
+}
+function tick() {
+  const t = new Date();
+  $('clock').textContent = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+  $('date').textContent = t.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  $('stardate').textContent = stardate(t);
+}
+
+// ---------- simulated feed (used when the helper isn't running) ----------
+let simT = 0;
+function simulate() {
+  simT += 1;
+  const load = 30 + 25 * Math.sin(simT / 9) + rnd(-6, 6);
+  return {
+    cpu: { load, temp: 52 + load / 4, mhz: 3400 + load * 10, cores: 16 },
+    gpu: { load: 45 + 35 * Math.sin(simT / 13) + rnd(-5, 5), temp: 61, hotspot: 74, watts: 140, vram_used: 6.2 * GB, vram_total: 12 * GB },
+    mem: { used: 14.5 * GB, total: 32 * GB },
+    drives: [
+      { label: 'SYSTEM', used: 310e9, total: 1000e9 }, { label: 'GAMES', used: 1.31e12, total: 2000e9 },
+      { label: 'STORAGE', used: 260e9, total: 500e9 },
+      { label: 'MEDIA', used: 3.3e12, total: 4.0e12 }, { label: 'BACKUP', used: 1.1e12, total: 4.0e12 }],
+    net: { rx: rnd(2e4, 4e6), tx: rnd(5e3, 3e5) },
+    uptime: 3600 * 5 + simT,
+    power: { watts: Math.round(260 + load * 1.6), rate: 0.24, hour: (260 + load * 1.6) / 1000 * 0.24, today: 0.83, month: 7.42, monitors: 95 },
+  };
+}
+
+// ---------- apply readings ----------
+function apply(d) {
+  const c = d.cpu || {}, g = d.gpu || {}, m = d.mem || {};
+  $('cpuLoad').innerHTML = `${Math.round(c.load ?? 0)}<small>%</small>`;
+  $('cpuTemp').innerHTML = c.temp != null ? `${Math.round(c.temp)}<small>°C</small>` : `--<small>°C</small>`;
+  $('cpuMhz').innerHTML = c.mhz ? `${Math.round(c.mhz)}<small>MHz</small>` : `--<small>MHz</small>`;
+  const memFrac = m.total ? m.used / m.total : 0;
+  $('memPct').innerHTML = `${Math.round(memFrac * 100)}<small>%</small>`;
+
+  // warp core pulse speed follows CPU load
+  const period = 2.8 - Math.min(100, c.load || 0) / 100 * 2.35;
+  column.style.setProperty('--period', period.toFixed(2) + 's');
+
+  bars.cpu.set((c.load || 0) / 100, `${Math.round(c.load || 0)}<small>%</small>`);
+  bars.gpu.set((g.load || 0) / 100, `${Math.round(g.load || 0)}<small>%</small>`);
+  bars.gtemp.set((g.temp || 0) / 100, g.temp != null ? `${Math.round(g.temp)}<small>°C</small>` : '--', 0.75, 0.88);
+  bars.hot.set((g.hotspot || 0) / 110, g.hotspot != null ? `${Math.round(g.hotspot)}<small>°C</small>` : '--', 0.8, 0.9);
+  bars.vram.set(g.vram_total ? g.vram_used / g.vram_total : 0, g.vram_total ? `${(g.vram_used / GB).toFixed(1)}<small>/${Math.round(g.vram_total / GB)} GB</small>` : '--');
+  bars.watt.set((g.watts || 0) / 250, g.watts != null ? `${Math.round(g.watts)}<small> W</small>` : '--', 0.85, 0.95);
+  bars.mem.set(memFrac, m.total ? `${(m.used / GB).toFixed(1)}<small>/${Math.round(m.total / GB)} GB</small>` : '--');
+
+  (d.drives || []).forEach((dr, i) => {
+    if (!driveRows[dr.label]) driveRows[dr.label] = makeRow($('drives'), dr.label, dcolors[i % dcolors.length]);
+    const f = dr.total ? dr.used / dr.total : 0;
+    driveRows[dr.label].set(f, `${Math.round(f * 100)}<small>% · ${fmtSize(dr.total)}</small>`, 0.85, 0.94);
+  });
+
+  $('uptime').textContent = fmtUp(d.uptime || 0);
+  $('rx').innerHTML = fmtRate(d.net?.rx || 0);
+  $('tx').innerHTML = fmtRate(d.net?.tx || 0);
+
+  hist.cpu.push(c.load || 0); hist.gpu.push(g.load || 0);
+  if (hist.cpu.length > 180) { hist.cpu.shift(); hist.gpu.shift(); }
+  drawChart();
+
+  const pw = d.power;
+  if (pw) {
+    $('pW').innerHTML = `${pw.watts}<small> W</small>`;
+    $('pWs').textContent = pw.monitors ? 'Est. · incl. monitors' : 'Estimated';
+    $('pH').textContent = money(pw.hour);
+    $('pRate').textContent = CURRENCY === '$' ? `@ ${(pw.rate * 100).toFixed(0)}¢ per kWh` : `@ ${CURRENCY}${pw.rate} per kWh`;
+    $('pD').textContent = money(pw.today);
+    $('pM').textContent = money(pw.month);
+    $('pMs').textContent = new Date().toLocaleDateString(undefined, { month: 'long' });
+  }
+  lastStats = d;
+  updateCondition();
+  updateDriveAlerts(d.drives || []);
+}
+
+// ---------- alert condition (hardware + weather) ----------
+let lastStats = null, wxAlerts = [];
+function fmtUntil(iso) {
+  if (!iso) return '';
+  const t = new Date(iso);
+  return ' until ' + t.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+}
+function updateCondition() {
+  const c = lastStats?.cpu || {}, g = lastStats?.gpu || {};
+  const hw = [];
+  if (c.temp >= ALERT.cpuTemp) hw.push('Warp core temperature critical');
+  if (g.temp >= ALERT.gpuTemp) hw.push('Phaser array overheating');
+  if (g.hotspot >= ALERT.gpuHotspot) hw.push('Phaser array hotspot critical');
+  if (params.get('redalert')) hw.push('Drill · all hands to battle stations');
+  const real = wxAlerts.filter(a => !/test/i.test(a.event));
+  const wxRed = real.filter(a => /warning/i.test(a.event) || /extreme|severe/i.test(a.severity));
+  const wxYel = real.filter(a => !wxRed.includes(a));
+  let level = 'green', msg = 'All systems nominal';
+  if (hw.length) { level = 'red'; msg = 'Red alert · ' + hw[0]; }
+  else if (wxRed.length) { level = 'red'; msg = 'Red alert · ' + wxRed[0].event + fmtUntil(wxRed[0].expires); }
+  else if (wxYel.length) { level = 'yellow'; msg = 'Yellow alert · ' + wxYel[0].event + fmtUntil(wxYel[0].expires); }
+  document.body.classList.toggle('red', level === 'red');
+  document.body.classList.toggle('yellow', level === 'yellow');
+  document.body.classList.toggle('hwred', hw.length > 0);     // big banner only for ship (hardware) alerts
+  $('status').textContent = msg;
+  $('cond').textContent = level;
+  updateRide();
+}
+
+// ---------- shuttlebay (riding conditions) ----------
+let lastWx = null;
+function updateRide() {
+  if (!RIDE.enabled) { $('shuttle').style.display = 'none'; return; }
+  const el = $('shuttle'), c = lastWx?.data?.current, dl = lastWx?.data?.daily;
+  if (!c) return;
+  const wet = [51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99];
+  const no = [], caution = [];
+  if (document.body.classList.contains('red') && !document.body.classList.contains('hwred')) no.push('Weather warning');
+  const freezing = METRIC ? 0 : 32;
+  if (c.temperature_2m < RIDE.noGoBelow) no.push(`${RIDE.noGoBelow === freezing ? 'Below freezing' : 'Too cold'} · ${Math.round(c.temperature_2m)}°`);
+  else if (c.temperature_2m < RIDE.cautionBelow) caution.push(`Possible ice · ${Math.round(c.temperature_2m)}°`);
+  if (wet.includes(c.weather_code)) no.push((WMO[c.weather_code] || 'Precipitation'));
+  if (c.wind_gusts_10m > RIDE.maxGust || c.wind_speed_10m > RIDE.maxWind) no.push(`Wind ${Math.round(c.wind_speed_10m)} · gusts ${Math.round(c.wind_gusts_10m || 0)}`);
+  const pp = dl?.precipitation_probability_max?.[0] ?? 0;
+  if (pp > RIDE.maxPrecip) caution.push(`${pp}% chance of rain`);
+  if (c.is_day === 0) caution.push('After dark');
+  let cls = 'ok', go = 'GO', why = `${Math.round(c.temperature_2m)}° · ${WMO[c.weather_code] || ''}`;
+  if (no.length) { cls = 'no'; go = 'NO GO'; why = no.slice(0, 2).join(' · '); }
+  else if (caution.length) { cls = 'caution'; go = 'CAUTION'; why = caution.slice(0, 2).join(' · '); }
+  el.className = 'shuttle ' + cls; $('rideGo').textContent = go; $('rideWhy').textContent = why;
+}
+
+// ---------- starbase maintenance ----------
+function updateDriveAlerts(drives) {
+  const full = drives.filter(d => d.total && d.used / d.total >= DRIVE_ALERT);
+  const t = $('mDrives');
+  if (full.length) { t.textContent = full.map(d => `${d.label} ${Math.round(d.used / d.total * 100)}%`).join(' · '); t.className = 't warn'; }
+  else { t.textContent = 'All clear'; t.className = 't'; }
+}
+function applyMaint(m) {
+  const os = $('mOS'), apps = $('mApps');
+  if (m.os === 'staged') { os.textContent = 'Reboot to update'; os.className = 't warn'; }
+  else if (m.os === 'current') { os.textContent = 'Up to date'; os.className = 't'; }
+  else if (m.os === 'untracked') { os.textContent = 'Not tracked'; os.className = 't'; }
+  else { os.textContent = '--'; os.className = 't'; }
+  $('mVer').textContent = m.os_version ? 'Version ' + m.os_version : '';
+  if (m.apps == null) { apps.textContent = '--'; apps.className = 't'; }
+  else if (m.apps > 0) { apps.textContent = `${m.apps} pending`; apps.className = 't warn'; }
+  else { apps.textContent = 'Up to date'; apps.className = 't'; }
+}
+async function pollMaint() {
+  let m = null;
+  if (!params.get('sim')) { try { m = await (await fetch('maint.json', { cache: 'no-store' })).json(); } catch (e) {} }
+  if (!m && document.body.classList.contains('simulated')) m = { os: 'current', os_version: '43.20261205', apps: 3 };
+  if (m) applyMaint(m);
+}
+
+// ---------- weather alerts ----------
+async function pollAlerts() {
+  let a = null;
+  if (!params.get('sim')) { try { a = await (await fetch('alerts.json', { cache: 'no-store' })).json(); } catch (e) {} }
+  if (params.get('alert') === 'yellow') a = { items: [{ event: 'Wind Advisory', severity: 'Moderate', expires: new Date(Date.now() + 9 * 3600e3).toISOString() }] };
+  if (params.get('alert') === 'red') a = { items: [{ event: 'High Wind Warning', severity: 'Severe', expires: new Date(Date.now() + 20 * 3600e3).toISOString() }] };
+  wxAlerts = (a && a.items) || [];
+  updateCondition();
+}
+
+// ---------- away mission ----------
+function fmtDur(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`; }
+function fmtShort(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h}h ${pad(m)}m` : `${m}m`; }
+let gameState = null, gameOffset = 0;
+async function pollGame() {
+  let g = null;
+  if (!params.get('sim')) { try { g = await (await fetch('game.json', { cache: 'no-store' })).json(); } catch (e) {} }
+  if (!g && document.body.classList.contains('simulated')) {
+    const now = Date.now() / 1000;
+    g = params.get('game') === '0' ? { name: null, last: { name: 'Elite Dangerous', seconds: 7860, cost: 0.31 }, now }
+                                   : { name: 'Elite Dangerous', since: now - 5025, last: null, cost: 0.24, now };
+  }
+  if (g) { gameState = g; gameOffset = Date.now() / 1000 - g.now; showGame(); }
+}
+function showGame() {
+  const g = gameState; if (!g) return;
+  const away = $('away');
+  if (g.name) {
+    away.classList.add('on');
+    $('awayName').textContent = g.name;
+    $('awayTime').textContent = fmtDur(Date.now() / 1000 - gameOffset - g.since) + (g.cost != null ? ' · ' + money(g.cost) : '');
+  } else away.classList.remove('on');
+  $('lastMission').innerHTML = (!g.name && g.last) ? `Last mission: <b>${g.last.name}</b> · ${fmtShort(g.last.seconds)}${g.last.cost != null ? ' · ' + money(g.last.cost) : ''}` : '';
+}
+
+let fails = 0;
+async function poll() {
+  if (document.hidden) return;
+  let d = null;
+  if (!params.get('sim')) {
+    try {
+      const r = await fetch('stats.json', { cache: 'no-store' });
+      d = await r.json();
+      if (!d || !d.cpu) d = null;
+    } catch (e) { d = null; }
+  }
+  if (d) { fails = 0; document.body.classList.remove('simulated'); }
+  else if (++fails >= 2 || params.get('sim')) { d = simulate(); document.body.classList.add('simulated'); }
+  if (d) apply(d);
+}
+
+
+// ---------- weather ----------
+const WMO = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',
+  51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
+  61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',
+  71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',
+  85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Storm · hail',99:'Storm · hail'};
+const compass = d => ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d / 22.5) % 16];
+function simWeather() {
+  const t = new Date(), days = [0,1,2,3].map(i => { const d = new Date(t); d.setDate(t.getDate() + i); return d.toISOString().slice(0,10); });
+  return { place: PLACE || 'SAN FRANCISCO', data: {
+    current: { temperature_2m: 58, apparent_temperature: 55, relative_humidity_2m: 72, weather_code: 2, wind_speed_10m: 11, wind_direction_10m: 260, wind_gusts_10m: 19, is_day: 1 },
+    daily: { time: days, weather_code: [2, 3, 61, 1], temperature_2m_max: [61, 59, 56, 62], temperature_2m_min: [49, 50, 48, 47], precipitation_probability_max: [10, 20, 70, 5] } } };
+}
+function applyWeather(w) {
+  const d = w && w.data; if (!d || !d.current) return;
+  lastWx = w;
+  const c = d.current, dl = d.daily;
+  $('wxPlace').textContent = 'Atmospheric sensors · ' + (w.place || '');
+  $('wxTemp').textContent = Math.round(c.temperature_2m) + '°';
+  $('wxCond').textContent = WMO[c.weather_code] || 'Unknown';
+  $('wxFeel').textContent = 'Feels like ' + Math.round(c.apparent_temperature) + '°';
+  $('wxWind').innerHTML = `${compass(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)}<small> ${METRIC ? 'km/h' : 'mph'}</small>` +
+    (c.wind_gusts_10m ? ` <small>· gusts ${Math.round(c.wind_gusts_10m)}</small>` : '');
+  $('wxHum').innerHTML = `${Math.round(c.relative_humidity_2m)}<small>%</small>`;
+  if (dl && dl.time) {
+    $('fc').innerHTML = dl.time.slice(0, 4).map((day, i) => {
+      const name = i === 0 ? 'Today' : new Date(day + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' });
+      return `<div class="d"><span class="n">${name}</span><span class="t num">${Math.round(dl.temperature_2m_max[i])}°<small> / ${Math.round(dl.temperature_2m_min[i])}°</small></span>` +
+        `<span class="c">${WMO[dl.weather_code[i]] || ''}</span><span class="p num">Precip ${dl.precipitation_probability_max[i] ?? 0}%</span></div>`;
+    }).join('');
+  }
+  updateRide();
+}
+async function pollWeather() {
+  let w = null;
+  if (!params.get('sim')) {
+    try { w = await (await fetch('weather.json', { cache: 'no-store' })).json(); } catch (e) { w = null; }
+  }
+  if (!w || !w.data) { if (params.get('sim') || document.body.classList.contains('simulated')) w = simWeather(); }
+  if (w) applyWeather(w);
+}
+
+// ---------- night watch ----------
+function nightWatch() {
+  const h = new Date().getHours();
+  if (!NIGHT.enabled && !params.get('night')) { document.body.classList.remove('night'); return; }
+  const night = NIGHT.start > NIGHT.end ? (h >= NIGHT.start || h < NIGHT.end) : (h >= NIGHT.start && h < NIGHT.end);
+  document.body.style.setProperty('--dim-level', NIGHT.dim);
+  document.body.classList.toggle('night', night || !!params.get('night'));
+}
+if (params.get('night')) $('dim').style.transition = 'none';
+nightWatch();
+setInterval(nightWatch, 30000);
+
+if (params.get('demo')) document.body.classList.add('demo');
+window.addEventListener('resize', () => { initStars(); drawChart(); });
+initStars(); starLoop(); noise(); tick();
+setInterval(tick, 1000);
+setInterval(poll, 1000);
+setInterval(noise, 1800);
+poll();
+let PLACE = '';
+async function loadConfig() {
+  try {
+    const c = await (await fetch('config.json', { cache: 'no-store' })).json();
+    METRIC = c.units === 'metric';
+    CURRENCY = c.currency || '$';
+    PLACE = c.place || '';
+    SHIP_SECONDS = c.viewscreen_seconds || SHIP_SECONDS;
+    const r = c.red_alert || {};
+    ALERT = { cpuTemp: r.cpu_temp ?? 85, gpuTemp: r.gpu_temp ?? 88, gpuHotspot: r.gpu_hotspot ?? 100 };
+    const b = c.shuttlebay || {};
+    RIDE = { enabled: b.enabled !== false, noGoBelow: b.no_go_below ?? 32, cautionBelow: b.caution_below ?? 40,
+             maxWind: b.max_wind ?? 25, maxGust: b.max_gust ?? 35, maxPrecip: b.max_precip ?? 40 };
+    const n = c.night || {};
+    NIGHT = { enabled: n.enabled !== false, start: n.start ?? 23, end: n.end ?? 7, dim: n.dim ?? 0.7 };
+  } catch (e) { /* page opened without the helper - keep defaults */ }
+  nightWatch();
+}
+loadConfig().then(loadShips);
+pollWeather();
+setInterval(pollWeather, 5 * 60 * 1000);
+setTimeout(() => { pollAlerts(); pollMaint(); pollGame(); }, 2500);
+setInterval(pollAlerts, 5 * 60 * 1000);
+setInterval(pollMaint, 10 * 60 * 1000);
+setInterval(pollGame, 5000);
+setInterval(showGame, 1000);
+setTimeout(pollWeather, 4000);
+</script>
+</body>
+</html>
