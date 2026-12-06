@@ -3,7 +3,7 @@
 | Component | Where | License |
 |---|---|---|
 | **Antonio** font (The Antonio Project Authors) | `web/fonts/` | SIL Open Font License 1.1 – see `web/fonts/OFL.txt` |
-| **HTML Wallpaper** Plasma plugin by Marcel Richter ([GitHub](https://github.com/Marcel1202/HTMLWallpaper)) | `plasma-plugin/htmlwallpaper/` | LGPL-2.0-or-later – see `plasma-plugin/htmlwallpaper/LICENSE`. Modified: default page set to `http://127.0.0.1:8047`, and the page reloads automatically if it fails to load (e.g. right after login). |
+| **HTML Wallpaper** Plasma plugin by Marcel Richter ([GitHub](https://github.com/Marcel1202/HTMLWallpaper)) | `plasma-plugin/htmlwallpaper/` | LGPL-2.0-or-later – see `plasma-plugin/htmlwallpaper/LICENSE`. Modified: default page set to `http://127.0.0.1:8047`, and the page reloads automatically if it fails to load (e.g. right after login) or if its render process crashes. |
 
 ## Data services (free, no account needed)
 - Weather forecast: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0 data)
