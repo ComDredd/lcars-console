@@ -1,0 +1,28 @@
+{
+  "port": 8047,
+  "units": "imperial",
+
+  "location": { "name": "San Francisco", "latitude": 37.7749, "longitude": -122.4194 },
+  "weather_alerts": true,
+
+  "drives": "auto",
+
+  "viewscreen_folder": "",
+  "viewscreen_seconds": 40,
+
+  "electricity": {
+    "rate_per_kwh": 0.15,
+    "currency": "$",
+    "monitors_w": 0,
+    "base_w": 55,
+    "cpu_idle_w": 20,
+    "cpu_max_w": 105,
+    "gpu_max_w": 220,
+    "gpu_board_factor": 1.15,
+    "psu_efficiency": 0.88
+  },
+
+  "shuttlebay": { "enabled": true, "no_go_below": 32, "caution_below": 40, "max_wind": 25, "max_gust": 35, "max_precip": 40 },
+  "night": { "enabled": true, "start": 23, "end": 7, "dim": 0.7 },
+  "red_alert": { "cpu_temp": 85, "gpu_temp": 88, "gpu_hotspot": 100 }
+}
