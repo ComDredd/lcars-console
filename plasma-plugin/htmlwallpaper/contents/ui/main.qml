@@ -35,6 +35,11 @@ WallpaperItem {
     WebEngineView{
         id: view
         anchors.fill: parent
+        // LCARS Console change: if the web view's render process crashes or is killed
+        // (this can happen around screen sleep / lock), reload instead of staying black.
+        onRenderProcessTerminated: function (terminationStatus, exitCode) {
+            retryTimer.restart()
+        }
         onLoadingChanged: function (loadingInfo) {
             // 3 = LoadFailedStatus
             if (loadingInfo.status === 3) {
