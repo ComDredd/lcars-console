@@ -118,11 +118,11 @@ body{font-family:Antonio,"Arial Narrow",sans-serif;color:var(--text);text-transf
 .screen{flex:1;position:relative;border-radius:calc(2.4*var(--u));overflow:hidden;
   border:calc(.4*var(--u)) solid var(--a3);background:#000}
 .screen canvas,.screen img{position:absolute;inset:0;width:100%;height:100%}
-.screen img{object-fit:contain;opacity:0;transition:opacity 2.5s ease}
-.screen img.show{opacity:1}
-.scan{position:absolute;left:0;right:0;height:18%;top:-20%;
+.screen canvas.ship{opacity:0;transition:opacity 2.5s ease}
+.screen canvas.ship.show{opacity:1}
+.scan{position:absolute;left:0;right:0;height:18%;top:0;transform:translateY(-110%);will-change:transform;
   background:linear-gradient(transparent,rgba(127,212,255,.07),transparent);animation:scan 9s linear infinite;pointer-events:none}
-@keyframes scan{to{top:105%}}
+@keyframes scan{to{transform:translateY(560%)}}
 .vcap{display:flex;justify-content:space-between;margin-top:calc(.9*var(--u));font-size:calc(1.8*var(--u));color:var(--a2)}
 .vcap b{color:var(--peach);font-weight:600}
 
@@ -430,8 +430,9 @@ function css(v) { return getComputedStyle(document.body).getPropertyValue(v).tri
 function drawChart() {
   const r = chart.getBoundingClientRect();
   if (!r.width) return;
-  chart.width = r.width; chart.height = r.height;
-  const w = r.width, h = r.height, N = 180;
+  const W = Math.round(r.width), H = Math.round(r.height);
+  if (chart.width !== W || chart.height !== H) { chart.width = W; chart.height = H; }
+  const w = W, h = H, N = 180;
   cx.clearRect(0, 0, w, h);
   cx.strokeStyle = css('--dim'); cx.lineWidth = 1;
   for (let i = 1; i < 4; i++) { cx.beginPath(); cx.moveTo(0, h * i / 4); cx.lineTo(w, h * i / 4); cx.stroke(); }
@@ -447,7 +448,9 @@ function drawChart() {
 const sc = $('stars'), sx = sc.getContext('2d');
 let stars = [];
 function initStars() {
-  const r = sc.getBoundingClientRect(); sc.width = r.width; sc.height = r.height;
+  const r = sc.getBoundingClientRect();
+  const W = Math.round(r.width), H = Math.round(r.height);
+  if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
   stars = Array.from({ length: 260 }, () => ({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(0.05, 1) }));
 }
 function drawStars() {
@@ -465,28 +468,45 @@ let starsOn = true;
 function starLoop() { if (starsOn && !document.hidden) drawStars(); setTimeout(() => requestAnimationFrame(starLoop), 50); }
 
 // ---------- viewscreen ships ----------
+// Pictures are decoded, scaled to the screen's size, drawn into one of two canvases and then
+// released straight away. (Swapping <img> sources kept every full-size picture in memory,
+// which made the wallpaper's browser run out of memory after an hour or two.)
 const screen = $('screen');
-let ships = [], shipIdx = 0, imgs = [];
+let ships = [], shipIdx = 0, shipCanvases = [];
 async function loadShips() {
   try {
     const r = await fetch('ships.json', { cache: 'no-store' });
     ships = await r.json();
   } catch (e) { ships = []; }
-  if (!ships.length) return;
+  if (!ships.length || !window.createImageBitmap) return;
   for (let i = ships.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ships[i], ships[j]] = [ships[j], ships[i]]; }
-  imgs = [new Image(), new Image()];
-  imgs.forEach(im => { screen.insertBefore(im, screen.querySelector('.scan')); });
+  shipCanvases = [0, 1].map(() => { const c = document.createElement('canvas'); c.className = 'ship'; screen.insertBefore(c, screen.querySelector('.scan')); return c; });
   showShip();
   setInterval(showShip, SHIP_SECONDS * 1000);
 }
-function showShip() {
+async function showShip() {
+  if (document.hidden) return;
   const name = ships[shipIdx % ships.length];
-  const im = imgs[shipIdx % 2], other = imgs[(shipIdx + 1) % 2];
-  im.onload = () => { im.classList.add('show'); other.classList.remove('show'); starsOn = false; };
-  im.src = 'ships/' + encodeURIComponent(name);
-  $('vname').textContent = name.replace(/\s*\d+x\d+.*$/, '').replace(/\.[a-z]+$/i, '');
-  $('vcount').textContent = `${(shipIdx % ships.length) + 1} / ${ships.length}`;
-  shipIdx++;
+  const cv = shipCanvases[shipIdx % 2], other = shipCanvases[(shipIdx + 1) % 2];
+  const idx = shipIdx++;
+  try {
+    const blob = await (await fetch('ships/' + encodeURIComponent(name), { cache: 'no-store' })).blob();
+    const box = screen.getBoundingClientRect();
+    const W = Math.max(1, Math.round(box.width)), H = Math.max(1, Math.round(box.height));
+    const full = await createImageBitmap(blob);
+    const k = Math.min(W / full.width, H / full.height);
+    const w = Math.max(1, Math.round(full.width * k)), h = Math.max(1, Math.round(full.height * k));
+    const bmp = await createImageBitmap(full, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    full.close();
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    g.drawImage(bmp, (W - w) / 2, (H - h) / 2);
+    bmp.close();
+    cv.classList.add('show'); other.classList.remove('show'); starsOn = false;
+    $('vname').textContent = name.replace(/\s*\d+x\d+.*$/, '').replace(/\.[a-z]+$/i, '');
+    $('vcount').textContent = `${(idx % ships.length) + 1} / ${ships.length}`;
+  } catch (e) { /* skip a picture that can't be read */ }
 }
 
 // ---------- data noise ----------
@@ -603,7 +623,7 @@ function updateCondition() {
   if (g.temp >= ALERT.gpuTemp) hw.push('Phaser array overheating');
   if (g.hotspot >= ALERT.gpuHotspot) hw.push('Phaser array hotspot critical');
   if (params.get('redalert')) hw.push('Drill · all hands to battle stations');
-  const real = wxAlerts.filter(a => !/test/i.test(a.event));
+  const real = wxAlerts.filter(a => !/test/i.test(a.event) && !(a.expires && new Date(a.expires) < new Date()));
   const wxRed = real.filter(a => /warning/i.test(a.event) || /extreme|severe/i.test(a.severity));
   const wxYel = real.filter(a => !wxRed.includes(a));
   let level = 'green', msg = 'All systems nominal';
@@ -798,6 +818,8 @@ async function loadConfig() {
   nightWatch();
 }
 loadConfig().then(loadShips);
+// Safety net: start fresh every 6 hours (totals live in the helper, so nothing is lost).
+setTimeout(() => location.reload(), 6 * 3600 * 1000);
 pollWeather();
 setInterval(pollWeather, 5 * 60 * 1000);
 setTimeout(() => { pollAlerts(); pollMaint(); pollGame(); }, 2500);
