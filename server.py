@@ -348,6 +348,12 @@ def weather_loop():
 alerts = {"items": [], "updated": 0, "error": None}
 
 
+def stale_alerts():
+    """If the weather service can't be reached for 30 minutes, drop old alerts so they don't stick."""
+    if alerts["items"] and time.time() - alerts["updated"] > 1800:
+        alerts["items"] = []
+
+
 def alerts_loop():
     if not CFG["weather_alerts"] or LOC.get("latitude") is None:
         return
@@ -358,18 +364,26 @@ def alerts_loop():
                 "User-Agent": "LCARS-Console (personal desktop display)", "Accept": "application/geo+json"})
             with urllib.request.urlopen(req, timeout=20) as r:
                 data = json.load(r)
-            alerts["items"] = [{"event": p.get("event", ""), "severity": p.get("severity", ""),
-                                "headline": p.get("headline", ""), "expires": p.get("expires") or p.get("ends")}
-                               for p in (f.get("properties", {}) for f in data.get("features", []))]
+            now = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+            items = []
+            for p in (f.get("properties", {}) for f in data.get("features", [])):
+                if p.get("status", "Actual") != "Actual" or p.get("messageType") == "Cancel":
+                    continue                              # skip tests, exercises and cancellations
+                end = p.get("ends") or p.get("expires")   # "ends" = when the hazard stops
+                items.append({"event": p.get("event", ""), "severity": p.get("severity", ""),
+                              "headline": p.get("headline", ""), "expires": end})
+            alerts["items"] = items
             alerts["updated"], alerts["error"] = time.time(), None
             time.sleep(300)
         except urllib.error.HTTPError as e:
             alerts["error"] = "Weather alerts unavailable here (US only): %s" % e.code
+            stale_alerts()
             if e.code in (400, 404):
                 return                                    # outside the US - stop asking
             time.sleep(300)
         except Exception as e:
             alerts["error"] = str(e)
+            stale_alerts()
             time.sleep(120)
 
 
@@ -530,7 +544,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", {"png": "image/png", "webp": "image/webp"}.get(ext, "image/jpeg"))
                 self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "max-age=86400")
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
                 return
